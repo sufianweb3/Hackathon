@@ -7,6 +7,7 @@ Usage: score.py [--dry]
 import json
 import math
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -51,14 +52,15 @@ def track_record(r, history):
 
 def is_exposure(r, cfg):
     ex = cfg["scoring"]["exposure"]
-    host_blob = " ".join([r.get("host") or "", r.get("platform") or "", *(r.get("sponsors") or [])]).lower()
-    return (r.get("prize_usd_total") or 0) >= ex["flagship_prize_usd"] or \
-        r.get("tier") == "flagship" or any(h in host_blob for h in ex["flagship_hosts"])
+    host_blob = f"{r.get('host') or ''} {r.get('platform') or ''}".lower()     # sponsors do not make it flagship
+    return (r.get("prize_usd_total") or 0) >= ex["flagship_prize_usd"] or r.get("tier") == "flagship" \
+        or any(re.search(rf"\b{re.escape(h)}\b", host_blob) for h in ex["flagship_hosts"])
 
 
 def score_row(r, cfg, history, now):
     w = cfg["scoring"]["weights"]
     focus = cfg["focus"]
+    pool_unknown = r.get("prize_usd_total") is None
     pool = r.get("prize_usd_total") or 0
     slots = max(1, r.get("prize_count") or 1)
     dl = reg.parse_dt(r.get("deadline"))
@@ -70,7 +72,7 @@ def score_row(r, cfg, history, now):
         skip = "not eligible"
     elif focus.get("online_only") and r.get("format") == "irl":
         skip = "IRL only"
-    elif pool < focus.get("min_prize_usd", 0):
+    elif not pool_unknown and pool < focus.get("min_prize_usd", 0):
         skip = f"pool under ${focus.get('min_prize_usd')}"
     elif days_left is not None and days_left < build:
         skip = f"{days_left:.1f} days left < {build} build days"
@@ -93,10 +95,15 @@ def score_row(r, cfg, history, now):
     value = round(100 * (0.6 * pps + 0.4 * bonus), 1)
 
     z = cfg["scoring"]["zones"]
-    zone = "SKIP" if skip else ("Z1" if win >= z["zone1_min"] else "Z2" if win >= z["zone2_min"] else "Z3")
+    zone = "Z1" if win >= z["zone1_min"] else "Z2" if win >= z["zone2_min"] else "Z3"
+    # Competition sets a ceiling: great fit cannot make a very crowded event winnable.
+    crowd_cap = "Z3" if per_slot > z.get("zone2_max_subs_per_slot", 40) else \
+        "Z2" if per_slot > z.get("zone1_max_subs_per_slot", 15) else "Z1"
+    zone = "SKIP" if skip else max(zone, crowd_cap)
     return {
         "win_score": win, "value_score": value, "priority": round(win * value / 100, 1),
-        "zone": zone, "exposure": exposure, "skip_reason": skip,
+        "zone": zone, "exposure": exposure, "skip_reason": skip, "pool_unknown": pool_unknown,
+        "subs_per_slot": round(per_slot, 1),
         "days_left": round(days_left, 1) if days_left is not None else None,
         "subs_used": round(subs), "subs_source": subs_src,
         "factors": {k: round(v, 2) for k, v in f.items()},
@@ -114,7 +121,8 @@ def report(rows, path, today):
                       "|---|---|---|---|---|---|---|---|---|---|"]
             for r in zr:
                 lines.append(
-                    f"| {r.get('name')} | {r.get('platform')} | ${r.get('prize_usd_total') or 0:,.0f} | "
+                    f"| {r.get('name')} | {r.get('platform')} | "
+                    f"{'unknown' if r.get('prize_usd_total') is None else '$' + format(r['prize_usd_total'], ',.0f')} | "
                     f"{r.get('prize_count')} | {r['subs_used']} ({r['subs_source']}) | {r.get('days_left')} | "
                     f"{r['win_score']} | {r['value_score']} | {'yes' if r['exposure'] else ''} | {r.get('url')} |")
         lines.append("")
@@ -126,6 +134,11 @@ def report(rows, path, today):
 
 
 def main():
+    with reg.locked():
+        run()
+
+
+def run():
     cfg = load_cfg()
     w = cfg["scoring"]["weights"]
     if abs(sum(w.values()) - 1.0) > 1e-6:
@@ -135,7 +148,11 @@ def main():
     now = datetime.now(timezone.utc)
     today = now.date().isoformat()
     for r in rows:
-        r.update(score_row(r, cfg, history, now))
+        scored = score_row(r, cfg, history, now)
+        if r.get("stage") in reg.ACTIVE_STAGES and r.get("zone"):
+            # already committed: refresh numbers, keep the zone we joined with
+            scored.update(zone=r["zone"], skip_reason=None)
+        r.update(scored)
         r["last_scored"] = today
         r.pop("facts_changed", None)
         if r.get("stage") in (None, "DISCOVERED"):

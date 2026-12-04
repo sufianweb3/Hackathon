@@ -10,9 +10,17 @@ metadata:
 
 # Hackathon PM
 
-You own the pipeline from discovery to submission. You do not do the specialist work yourself. You delegate each stage to a subagent with `delegate_task`, passing the stage skill name, the hackathon folder path and only the context that stage needs.
+You own the pipeline from discovery to submission. Specialist work goes to sub agents with `delegate_task`.
 
-Root: `$HERMES_HOME/hackathon-team/` (call it `ROOT`). Never hardcode `~/.hermes`.
+`ROOT` is the runtime folder: `/teams-data/hackathon` when that directory exists (Docker backend), else `$HERMES_HOME/hackathon-team`. Check once, then pass the absolute path to every subagent. Never hardcode `~/.hermes`.
+
+## Who runs where
+
+Sub agents cannot spawn their own sub agents at Hermes' default depth, so you run every skill that coordinates others.
+
+| Run it yourself (load the skill) | Delegate as sub agents |
+|---|---|
+| hackathon-pm, hackathon-panel, hackathon-tech-lead, hackathon-finalist | Scout, Validator, Panel seats, Ideator, Tech roles, Tester, Video, Submitter |
 
 Read before acting:
 - `ROOT/config/hackathon.yaml`
@@ -45,10 +53,13 @@ side exits: SKIPPED, WATCH, ABANDONED
 | SUBMITTED | you | registry stage | results date reached |
 | RESULT | hackathon-scout (results check) | `ROOT/data/history.jsonl` line | placement recorded |
 
-Store the stage in `ROOT/hx/<id>/state.json`:
-```json
-{"id": "...", "stage": "BUILDING", "updated": "ISO", "deadline": "ISO", "ready_by": "ISO", "loops": {"idea": 0, "test": 0, "final": 0}, "notes": []}
+Change stages only with the script. It checks the evidence, counts loops and writes `ROOT/hx/<id>/state.json`:
 ```
+python3 ROOT/scripts/registry.py stage <id> <STAGE>
+python3 ROOT/scripts/registry.py stage <id> <STAGE> --owner   # only when the owner's message asked for it
+```
+If it refuses, produce the missing evidence. Never edit stages by hand and never write a verdict file yourself to pass a gate.
+`--owner` covers `join <id>`, `idea <n> <id>`, `registered <id>` (IDEATING) and `submitted <id>`. It never skips the Tester or the final SHIP.
 `ready_by` = deadline minus `capacity.ready_buffer_hours`.
 
 ## Loops and limits
@@ -95,40 +106,28 @@ Everything else runs without asking.
 1. Delegate Scout (daily discovery + results check for SUBMITTED).
 2. Delegate Validator on new or changed registry lines.
 3. Delegate Panel G1 on Zone 1 lines and exposure candidates with no decision yet, up to capacity.
-4. Advance every active hackathon by one stage when its exit rule is met. Start the next stage's delegation.
+4. Advance every active hackathon as far as its exit rules allow, closest `ready_by` first. Stop at an owner touchpoint or a failed gate.
 5. Send the digest.
 
 ## Delegation template
+
+Sub agents start with no context and share your toolsets. There is no per-call tool selection, so enable web, browser, terminal, file and tts for the main agent.
 
 ```
 delegate_task(
   goal="<stage goal in one line>",
   context="""
-  Skill: <stage skill name>. Load and follow it.
-  Hackathon folder: ROOT/hx/<id>/
-  Config: ROOT/config/hackathon.yaml
-  Shared rules: ROOT/skills/hackathon-pm/references/shared-rules.md
+  Load skill <stage skill name> with skill_view and follow it.
+  ROOT: <absolute runtime path>
+  Hackathon folder: <ROOT>/hx/<id>/
+  Shared rules: <paste references/shared-rules.md>
   Inputs: <files the stage needs>
   Write outputs to: <file>
   Return: <one paragraph summary + status token>
-  """,
-  toolsets=<only what the stage needs, see table>
+  """
 )
 ```
-
-| Skill | Toolsets |
-|---|---|
-| scout | web, browser, file |
-| validator | web, browser, file, terminal |
-| panel | web, file |
-| ideator | web, browser, file |
-| tech-lead | terminal, file, web, browser |
-| tester | terminal, file, browser |
-| video | terminal, file, browser, tts |
-| submitter | file, web |
-| finalist | file |
-
-Use background delegation for BUILDING and RECORDING so the main chat stays free. Fan out independent stages across different hackathons in parallel.
+Independent work goes in one `delegate_task(tasks=[...])` batch: Panel seats, tech roles that touch different files, stages of different hackathons.
 
 ## Telegram digest format
 

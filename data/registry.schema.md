@@ -54,6 +54,8 @@ One JSON object per line. Key = `id` (slug of platform + name). Scout fills the 
 | zone | `Z1`, `Z2`, `Z3`, `SKIP` |
 | exposure | bool |
 | skip_reason | string/null |
+| subs_per_slot | number, projects per paid slot (caps the zone) |
+| pool_unknown | bool |
 
 ## State (PM)
 

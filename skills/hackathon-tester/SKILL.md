@@ -29,4 +29,5 @@ Output: `ROOT/hx/<id>/test-report.md` from `ROOT/templates/test-report.md`.
 
 Save screenshots in `ROOT/hx/<id>/test-artifacts/`. Save the passing Playwright golden path script as `golden-path.spec.ts`; the Video agent reuses it.
 
-End with `STATUS: DONE` plus `VERDICT: PASS` or `VERDICT: FAIL`.
+`test-report.md` (from `templates/test-report.md`) must hold exactly one verdict line, `**VERDICT: PASS**` or `**VERDICT: FAIL**`. The stage gate reads it.
+End with `STATUS: DONE` plus the verdict.

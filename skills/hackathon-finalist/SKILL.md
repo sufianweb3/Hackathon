@@ -22,7 +22,7 @@ Fail fast, fix through the PM before spending a panel run:
 - Repo has no secrets, license present
 
 ## 3. Panel G3
-Delegate to `hackathon-panel` with mode G3 and the package. On FIX, return MUST items to the PM, who routes them (code to Tech Lead, text to Submitter, video to Video). One round only. SHOULD items go to the owner list.
+Load `hackathon-panel` and run a mode G3 round on the package. On FIX, return MUST items to the PM, who routes them (code to Tech Lead, text to Submitter, video to Video). One round only. SHOULD items go to the owner list.
 
 ## 4. Owner handoff (`final/SUBMIT.md`)
 ```

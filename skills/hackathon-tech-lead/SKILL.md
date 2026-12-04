@@ -12,6 +12,7 @@ metadata:
 
 Input: `ROOT/hx/<id>/spec.md`. Output: `ROOT/hx/<id>/build/` git repo, deployed demo url, `build-log.md`.
 Roles and their prompts: `references/roles.md`.
+Run by the main agent: each role is a leaf sub agent.
 
 ## Flow
 

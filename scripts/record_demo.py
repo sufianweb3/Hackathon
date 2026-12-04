@@ -30,13 +30,13 @@ def record(url, shots_path, out, size):
         ctx = browser.new_context(viewport={"width": w, "height": h},
                                   record_video_dir=vid_dir, record_video_size={"width": w, "height": h})
         page = ctx.new_page()
-        page.goto(url, wait_until="networkidle")
+        open_page(page, url)
         page.wait_for_timeout(1500)
         for i, s in enumerate(shots):
             a, sel, val = s.get("action"), s.get("selector"), s.get("value")
             try:
                 if a == "goto":
-                    page.goto(val or url, wait_until="networkidle")
+                    open_page(page, val or url)
                 elif a == "click":
                     page.locator(sel).first.click()
                 elif a == "fill":
@@ -67,6 +67,20 @@ def record(url, shots_path, out, size):
     print(f"recorded {out}")
 
 
+def media_seconds(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                          "-of", "default=nw=1:nk=1", path], capture_output=True, text=True, check=True).stdout.strip()
+    return float(out)
+
+
+def open_page(page, url):
+    page.goto(url, wait_until="load")
+    try:   # apps with websockets or polling never go fully idle
+        page.wait_for_load_state("networkidle", timeout=5000)
+    except Exception:
+        pass
+
+
 def render(video, audio, srt, out):
     if not shutil.which("ffmpeg"):
         sys.exit("ffmpeg not found")
@@ -74,11 +88,16 @@ def render(video, audio, srt, out):
     if audio:
         cmd += ["-i", audio]
     vf = "fps=30,format=yuv420p"
+    if audio:
+        short = media_seconds(audio) - media_seconds(video)
+        if short > 0:   # hold the last frame so the narration is never cut
+            vf = f"tpad=stop_mode=clone:stop_duration={short:.2f},{vf}"
     if srt:
         vf = f"subtitles={srt}:force_style='FontSize=22,Outline=1',{vf}"
     cmd += ["-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-movflags", "+faststart"]
     if audio:
-        cmd += ["-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "160k", "-shortest"]
+        # apad pads short narration with silence; -shortest then ends with the (padded) video
+        cmd += ["-map", "0:v:0", "-map", "1:a:0", "-af", "apad", "-c:a", "aac", "-b:a", "160k", "-shortest"]
     else:
         cmd += ["-an"]
     cmd.append(out)

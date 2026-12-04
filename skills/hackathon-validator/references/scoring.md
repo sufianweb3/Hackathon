@@ -15,6 +15,11 @@ All factors are 0..1. Weights come from `config.scoring.weights`.
 
 `win_score = 100 x sum(weight x factor)`
 
+## Competition ceiling
+`subs / prize_count` above `zones.zone1_max_subs_per_slot` (15) can never be Z1. Above `zone2_max_subs_per_slot` (40) it is Z3. Strong fit cannot buy back a crowd.
+
+Hackathons already joined keep their zone when rescored.
+
 ## Value score (drives priority, not zone)
 
 `value = 0.6 x prize_per_slot + 0.4 x exposure_bonus`
@@ -27,7 +32,7 @@ All factors are 0..1. Weights come from `config.scoring.weights`.
 - `eligibility_ok == false`
 - `format == irl` and `focus.online_only`
 - `days_left < build_days_needed`
-- `prize_usd_total < focus.min_prize_usd`
+- `prize_usd_total < focus.min_prize_usd` (an unknown pool is not skipped: `pool_unknown` is set and the Validator should find it)
 
 ## Notes on crowd
 - Sponsor bounties with their own judging are often far less crowded than main tracks. When a bounty has known low competition, Validator raises `bounty_stack` rather than editing crowd.

@@ -32,6 +32,8 @@ scoring:                         # used by scripts/score.py
   zones:
     zone1_min: 60                # WinScore >= 60 -> Zone 1
     zone2_min: 35                # 35..59 -> Zone 2, below -> Zone 3
+    zone1_max_subs_per_slot: 15  # more projects per paid slot than this: never Zone 1
+    zone2_max_subs_per_slot: 40  # more than this: Zone 3
   exposure:
     flagship_prize_usd: 100000   # pool at or above this = exposure candidate
     flagship_hosts: [ethglobal, colosseum, solana, chainlink, encode, google, openai, anthropic, aws, microsoft]

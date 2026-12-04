@@ -1,6 +1,6 @@
 # Hackathon Team for Hermes Agent
 
-Find, ideate, build and win Web3 and AI hackathons with one PM agent and nine specialist sub agents. Install with `SETUP.md`.
+Find, ideate, build and win Web3 and AI hackathons with one PM agent and nine specialist sub agents. Install with `SETUP.md` or `bash install.sh`.
 
 ## Flow
 
@@ -52,6 +52,8 @@ flowchart LR
 | Z3 | under 35 | 1 exposure slot per month for flagship events |
 | SKIP | ineligible, IRL, too little time | ignored |
 
+Competition caps the zone: more than 15 projects per paid slot is never Z1, more than 40 is Z3.
+
 Thresholds self-calibrate weekly from real results in `data/history.jsonl`. All knobs live in `config/hackathon.yaml`.
 
 ## Where you step in
@@ -66,7 +68,8 @@ config/hackathon.yaml   all settings
 data/                   registry.jsonl, history.jsonl, portfolio.md
 skills/                 10 Hermes skills
 templates/              brief, idea card, spec, test report, submission
-scripts/                registry.py, score.py, record_demo.py
+scripts/                registry.py, score.py, panel_tally.py, record_demo.py
+tests/                  python3 -m pytest tests
 hx/<id>/                per hackathon workspace (created at runtime)
 reports/                daily zone reports
 ```
